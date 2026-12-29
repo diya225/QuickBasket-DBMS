@@ -20,6 +20,12 @@ app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv("DATABASE_URL", "sqlite:///dar
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True}
 db = SQLAlchemy(app)
+BANGALORE_LOCATIONS = [
+    {"label": "RR Nagar · Mysore Road", "store_name": "RR Nagar Dark Store", "address": "RR Nagar, Mysore Road, Bengaluru", "latitude": 12.929949, "longitude": 77.536011},
+    {"label": "Indiranagar", "store_name": "Indiranagar Dark Store", "address": "Indiranagar, Bengaluru", "latitude": 12.978369, "longitude": 77.640836},
+    {"label": "Koramangala", "store_name": "Koramangala Dark Store", "address": "Koramangala, Bengaluru", "latitude": 12.934533, "longitude": 77.626579},
+    {"label": "Whitefield", "store_name": "Whitefield Dark Store", "address": "Whitefield, Bengaluru", "latitude": 12.971590, "longitude": 77.747320},
+]
 # SQLite serializes checkout placement within this demo process. MySQL additionally
 # uses SELECT ... FOR UPDATE so separate workers cannot reserve the same units.
 sqlite_checkout_lock = threading.Lock()
@@ -215,15 +221,18 @@ def register():
         if not all([name, phone, email, password, address]) or len(password) < 8 or not (-90 <= lat <= 90 and -180 <= lon <= 180):
             flash("Complete every field, use a password of 8+ characters, and enter valid coordinates.", "danger")
         else:
-            db.session.add(Customer(name=name, phone=phone, email=email, password_hash=generate_password_hash(password), address=address, latitude=lat, longitude=lon))
-            try:
-                db.session.commit()
-                flash("Account created. Sign in to browse your local catalog.", "success")
-                return redirect(url_for("login"))
-            except IntegrityError:
-                db.session.rollback()
-                flash("That email or phone number is already registered.", "danger")
-    return render_template("register.html")
+            if not serving_store(lat, lon):
+                flash("That location is outside our current Bengaluru delivery areas. Choose a listed area or use a nearby location.", "danger")
+            else:
+                db.session.add(Customer(name=name, phone=phone, email=email, password_hash=generate_password_hash(password), address=address, latitude=lat, longitude=lon))
+                try:
+                    db.session.commit()
+                    flash("Account created. Sign in to browse your local catalog.", "success")
+                    return redirect(url_for("login"))
+                except IntegrityError:
+                    db.session.rollback()
+                    flash("That email or phone number is already registered.", "danger")
+    return render_template("register.html", locations=BANGALORE_LOCATIONS)
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -562,19 +571,67 @@ def assign_worker():
 def seed_demo():
     """Create repeatable demo data on a fresh database."""
     if DarkStore.query.first(): return
-    store=DarkStore(store_name="Indiranagar Dark Store",address="100 Feet Road, Bengaluru",latitude=12.9784,longitude=77.6408,service_radius_km=8); db.session.add(store)
+    store=DarkStore(store_name="RR Nagar Dark Store",address="RR Nagar, Mysore Road, Bengaluru",latitude=12.929949,longitude=77.536011,service_radius_km=8); db.session.add(store)
     categories=[Category(category_name=n) for n in ("Fresh Produce","Dairy & Eggs","Pantry")]; db.session.add_all(categories); db.session.flush()
     products=[Product(product_name=n,price=p,category_id=categories[c].id,low_stock_threshold=5) for n,p,c in [("Bananas (6 pcs)",42,0),("Farm Fresh Milk 1L",68,1),("Brown Bread",45,2),("Tomatoes 500g",38,0),("Free-range Eggs (6)",72,1),("Basmati Rice 1kg",110,2)]]; db.session.add_all(products); db.session.flush()
     for i,p in enumerate(products):
         b=BinLocation(aisle_no=f"{1+i//2:02}",rack_no=f"{1+i%3:02}",shelf_no=f"{1+i%2:02}",store_id=store.id); db.session.add(b); db.session.flush(); db.session.add(Inventory(available_qty=[22,18,14,4,10,2][i],reserved_qty=0,bin_id=b.id,product_id=p.id))
     demo_hash=generate_password_hash("demo12345")
     db.session.add_all([Picker(name="Aarav Kumar",phone="9000000011",password_hash=demo_hash,status="free",store_id=store.id),Picker(name="Maya Shah",phone="9000000012",password_hash=demo_hash,status="free",store_id=store.id),DeliveryPartner(name="Ravi Nair",phone="9000000021",password_hash=demo_hash,status="free",store_id=store.id),DeliveryPartner(name="Isha Rao",phone="9000000022",password_hash=demo_hash,status="free",store_id=store.id)])
-    customer=Customer(name="Demo Customer",phone="9000000001",email="customer@demo.local",password_hash=generate_password_hash("demo12345"),address="12 100 Feet Road, Bengaluru",latitude=12.9788,longitude=77.6412); db.session.add(customer); db.session.commit()
+    customer=Customer(name="Demo Customer",phone="9000000001",email="customer@demo.local",password_hash=generate_password_hash("demo12345"),address="RR Nagar, Mysore Road, Bengaluru",latitude=12.9304,longitude=77.5365); db.session.add(customer); db.session.commit()
+
+
+def ensure_bengaluru_store_network():
+    """Keep demo stores, stock, and workers available for signup locations."""
+    products = Product.query.order_by(Product.id).all()
+    if not products:
+        return
+    quantities = [22, 18, 14, 4, 10, 2]
+    worker_password = generate_password_hash("demo12345")
+    for index, location in enumerate(BANGALORE_LOCATIONS):
+        store = DarkStore.query.filter_by(store_name=location["store_name"]).first()
+        if not store:
+            store = DarkStore(
+                store_name=location["store_name"], address=location["address"],
+                latitude=location["latitude"], longitude=location["longitude"],
+                service_radius_km=8,
+            )
+            db.session.add(store)
+            db.session.flush()
+        has_stock = Inventory.query.join(BinLocation).filter(BinLocation.store_id == store.id).first()
+        if not has_stock:
+            for product_index, product in enumerate(products):
+                binloc = BinLocation(
+                    aisle_no=f"{1 + product_index // 2:02}",
+                    rack_no=f"{1 + product_index % 3:02}",
+                    shelf_no=f"{1 + product_index % 2:02}", store_id=store.id,
+                )
+                db.session.add(binloc)
+                db.session.flush()
+                db.session.add(Inventory(
+                    available_qty=quantities[product_index % len(quantities)],
+                    reserved_qty=0, bin_id=binloc.id, product_id=product.id,
+                ))
+        if index:
+            worker_phone = f"90000000{30 + index:02}"
+            partner_phone = f"90000000{40 + index:02}"
+            if not Picker.query.filter_by(phone=worker_phone).first():
+                db.session.add(Picker(
+                    name=f"{location['label'].split(' · ')[0]} Picker", phone=worker_phone,
+                    password_hash=worker_password, status="free", store_id=store.id,
+                ))
+            if not DeliveryPartner.query.filter_by(phone=partner_phone).first():
+                db.session.add(DeliveryPartner(
+                    name=f"{location['label'].split(' · ')[0]} Delivery", phone=partner_phone,
+                    password_hash=worker_password, status="free", store_id=store.id,
+                ))
+    db.session.commit()
 
 
 with app.app_context():
     db.create_all()
     seed_demo()
+    ensure_bengaluru_store_network()
 
 
 if __name__ == "__main__":

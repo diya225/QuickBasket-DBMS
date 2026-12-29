@@ -4,7 +4,7 @@ This guide covers the working features in the project and gives a repeatable way
 
 ## Demo data and roles
 
-The fresh database includes one Bengaluru dark store, three product categories, six products, shelf locations, two pickers, two delivery partners, and a customer. The catalog contains ordinary stock plus low stock examples: Tomatoes (4 available) and Basmati Rice (2 available).
+The fresh database includes four Bengaluru dark stores in RR Nagar, Indiranagar, Koramangala, and Whitefield, three product categories, six products, shelf locations, two pickers, two delivery partners, and a customer. The catalog contains ordinary stock plus low stock examples: Tomatoes (4 available) and Basmati Rice (2 available).
 
 | Role | Sign-in ID | Password |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ Customers can register with name, phone, email, password, delivery address, and 
 
 The app calculates straight-line distance from a customer's saved coordinates and selects the closest store whose service radius contains the location. The product catalog only includes that store's inventory with positive available quantity. No in-radius store produces a not-serviceable message.
 
-**Try it:** register using `12.9788` latitude and `77.6412` longitude. The Indiranagar store should appear with the six demo products. Register another user far away, for example `13.15`, `77.80`, and check that no store serves them. To test store extensibility, add a store from the manager screen and register a customer near its coordinates.
+**Try it:** choose RR Nagar or another listed Bengaluru area at signup. The nearest matching store should appear with its six demo products; the “Use my current location” button can fill in your device coordinates. Register another user outside all four store radii, for example `13.15`, `77.80`, and confirm signup reports that the area is not served. To test store extensibility, add a store from the manager screen and register a customer near its coordinates.
 
 ### 3. Cart and checkout with stock reservation
 

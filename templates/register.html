@@ -1,1 +1,76 @@
-{% extends 'base.html' %}{% block title %}Create account{% endblock %}{% block content %}<section class="auth-layout"><div class="auth-story"><div class="eyebrow">A LITTLE CLOSER TO HOME</div><h1>Your local<br><em>basket starts here.</em></h1><p>We match your address with the closest store inside its delivery radius.</p><div class="story-foot">DELIVERY AREA MATCHING <span>01 — 04</span></div></div><form class="auth-card" method="post"><div class="eyebrow">CUSTOMER ACCOUNT</div><h2>Create your account</h2><p class="muted">Add your location to see the right catalog.</p><div class="form-grid"><label>Full name<input name="name" required></label><label>Phone<input name="phone" required></label><label>Email<input name="email" type="email" required></label><label>Password<input name="password" type="password" minlength="8" required></label><label class="span-2">Delivery address<input name="address" required></label><label>Latitude<input name="latitude" type="number" step="any" value="12.9788" required></label><label>Longitude<input name="longitude" type="number" step="any" value="77.6412" required></label></div><button class="btn primary full">Create account <span>→</span></button><div class="auth-switch">Already registered? <a href="{{ url_for('login') }}">Sign in</a></div><p class="tiny muted">Demo store coordinates: 12.9784, 77.6408</p></form></section>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Create account{% endblock %}
+{% block content %}
+<section class="auth-layout">
+  <div class="auth-story">
+    <div class="eyebrow">A LITTLE CLOSER TO HOME</div>
+    <h1>Your local<br><em>basket starts here.</em></h1>
+    <p>Choose a Bengaluru area or share your current location. QuickBasket will match you to the closest store that can serve you.</p>
+    <div class="story-foot">DELIVERY AREA MATCHING <span>01 — 04</span></div>
+  </div>
+  <form class="auth-card" method="post">
+    <div class="eyebrow">CUSTOMER ACCOUNT</div>
+    <h2>Create your account</h2>
+    <p class="muted">Pick your area to find its dark store.</p>
+    {% set selected_location = request.form.get('location_choice', '0') %}
+    <div class="form-grid">
+      <label>Full name<input name="name" required autocomplete="name" value="{{ request.form.get('name', '') }}"></label>
+      <label>Phone<input name="phone" required autocomplete="tel" value="{{ request.form.get('phone', '') }}"></label>
+      <label>Email<input name="email" type="email" required autocomplete="email" value="{{ request.form.get('email', '') }}"></label>
+      <label>Password<input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+      <label class="span-2">Bengaluru area
+        <select id="signup-location" name="location_choice" required>
+          {% for location in locations %}<option value="{{ loop.index0 }}" data-lat="{{ location.latitude }}" data-lon="{{ location.longitude }}" data-address="{{ location.address }}"{% if selected_location == loop.index0|string %} selected{% endif %}>{{ location.label }}</option>{% endfor %}
+          <option value="current"{% if selected_location == 'current' %} selected{% endif %}>Current device location · use button</option>
+        </select>
+      </label>
+      <div class="span-2 location-tools">
+        <button class="btn secondary" id="use-current-location" type="button">◎ Use my current location</button>
+        <span id="location-status" class="location-status" role="status" aria-live="polite">Choose an area or use your device location.</span>
+      </div>
+      <label class="span-2">Delivery address<input id="delivery-address" name="address" required autocomplete="street-address" value="{{ request.form.get('address', locations[0].address) }}" placeholder="Door number, street and area"></label>
+      <label>Latitude<input id="signup-latitude" name="latitude" type="number" step="any" value="{{ request.form.get('latitude', locations[0].latitude) }}" required></label>
+      <label>Longitude<input id="signup-longitude" name="longitude" type="number" step="any" value="{{ request.form.get('longitude', locations[0].longitude) }}" required></label>
+    </div>
+    <button class="btn primary full">Create account <span>→</span></button>
+    <div class="auth-switch">Already registered? <a href="{{ url_for('login') }}">Sign in</a></div>
+  </form>
+</section>
+<script>
+(() => {
+  const place = document.getElementById('signup-location');
+  const latitude = document.getElementById('signup-latitude');
+  const longitude = document.getElementById('signup-longitude');
+  const address = document.getElementById('delivery-address');
+  const status = document.getElementById('location-status');
+  const useCurrent = document.getElementById('use-current-location');
+  place.addEventListener('change', () => {
+    const option = place.selectedOptions[0];
+    if (!option.dataset.lat) { status.textContent = 'Tap “Use my current location” to share your device location.'; return; }
+    latitude.value = option.dataset.lat;
+    longitude.value = option.dataset.lon;
+    address.value = option.dataset.address;
+    status.textContent = `Nearest dark store: ${option.textContent}. Add your door or building details in the delivery address.`;
+  });
+  useCurrent.addEventListener('click', () => {
+    if (!navigator.geolocation) {
+      status.textContent = 'Location access is not available in this browser. Choose a Bengaluru area above.';
+      return;
+    }
+    useCurrent.disabled = true;
+    status.textContent = 'Finding your location…';
+    navigator.geolocation.getCurrentPosition(position => {
+      latitude.value = position.coords.latitude.toFixed(6);
+      longitude.value = position.coords.longitude.toFixed(6);
+      place.value = 'current';
+      if ([...place.options].some(option => option.dataset.lat && address.value === option.dataset.address)) address.value = 'Bengaluru';
+      status.textContent = 'Location found. Add your door or building details in the delivery address.';
+      useCurrent.disabled = false;
+    }, () => {
+      status.textContent = 'Could not get your location. Allow location access or choose a Bengaluru area above.';
+      useCurrent.disabled = false;
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+  });
+})();
+</script>
+{% endblock %}

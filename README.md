@@ -33,10 +33,12 @@ The SQL lab page polls the connected database every two seconds and shows live r
 | --- | --- | --- |
 | Customer | `customer@demo.local` | `demo12345` |
 | Picker | `9000000011` (Aarav) or `9000000012` (Maya) | `demo12345` |
-| Delivery partner | `9000000021` (Ravi) or `9000000022` (Isha) | `demo12345` |
+| Delivery partner · RR Nagar | `9000000021` (Ravi) or `9000000022` (Isha) | `demo12345` |
+| Picker · Indiranagar / Koramangala / Whitefield | `9000000031` / `9000000032` / `9000000033` | `demo12345` |
+| Delivery partner · Indiranagar / Koramangala / Whitefield | `9000000041` / `9000000042` / `9000000043` | `demo12345` |
 | Store manager | `admin` | `admin123` |
 
-Customer registration defaults to the sample store's Bengaluru coordinates (`12.9784, 77.6408`). Use nearby coordinates for the local catalog. Demo manager credentials can be overridden through `ADMIN_USERNAME` and `ADMIN_PASSWORD` environment variables.
+Customer signup offers RR Nagar, Indiranagar, Koramangala, and Whitefield, plus device location. The app selects the nearest serviceable demo store using the selected coordinates. Demo manager credentials can be overridden through `ADMIN_USERNAME` and `ADMIN_PASSWORD` environment variables.
 
 ## Quick preview without MySQL
 
