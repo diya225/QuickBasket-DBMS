@@ -40,6 +40,12 @@ The SQL lab page polls the connected database every two seconds and shows live r
 
 Customer signup offers RR Nagar, Indiranagar, Koramangala, and Whitefield, plus device location. The app selects the nearest serviceable demo store using the selected coordinates. Demo manager credentials can be overridden through `ADMIN_USERNAME` and `ADMIN_PASSWORD` environment variables.
 
+## Public preview on Render
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/diya225/QuickBasket-DBMS)
+
+Use the button to create the web service from `render.yaml`. Render will ask you to set `ADMIN_PASSWORD`; the `admin` manager username is configured automatically. The hosted demo uses SQLite and seeds the sample stores at startup. On Render's free web service, it may sleep when idle and its local database can reset after a sleep, restart, or deploy. Use this for a shareable course preview; use a persistent database for data you need to keep.
+
 ## Quick preview without MySQL
 
 For a quick local preview, leave `DATABASE_URL` unset. The app falls back to SQLite and creates `instance/darkstore.db`. SQLite supports the project workflows, but use MySQL 8 for the course demonstration of InnoDB row locks and Workbench live queries. The SQLite checkout lock only serializes requests in a single Flask process.
